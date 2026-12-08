@@ -1,0 +1,41 @@
+[Unit]
+Description=exam-notice 研究生考试与座位查询服务
+Documentation=file:///opt/exam-notice/README.md
+After=network-online.target time-sync.target
+Wants=network-online.target
+# 时区必须是 Asia/Shanghai，抓取窗口按本地时间的 7 点到 17 点判定
+ConditionPathExists=/opt/exam-notice/config.json
+
+[Service]
+Type=simple
+User=examd
+Group=examd
+# 配置里的 rules.json、data_dir、cache_dir 都是相对路径，工作目录不能省
+WorkingDirectory=/opt/exam-notice
+ExecStart=/opt/exam-notice/examd serve -c /opt/exam-notice/config.json
+Restart=always
+RestartSec=5
+
+# 程序收到 SIGTERM 后最多等 15 秒结束在途请求，这里比它多留 5 秒
+KillSignal=SIGTERM
+TimeoutStopSec=20
+
+# 日志追加到文件，交给 logrotate。append: 用 O_APPEND 打开，
+# 被 copytruncate 截断后仍从新末尾继续写，不会留下空洞。
+# systemd 低于 240 时不认 append:，改用下面这行，效果相同：
+# ExecStart=/bin/sh -c 'exec /opt/exam-notice/examd serve -c /opt/exam-notice/config.json >> /var/log/exam-notice/serve.log 2>&1'
+StandardOutput=append:/var/log/exam-notice/serve.log
+# 默认继承 stdout，警告与错误也进同一个文件，轮转只需管一个
+StandardError=inherit
+
+# 不需要 root，也不碰家目录与临时目录
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/exam-notice/data /opt/exam-notice/cache /var/log/exam-notice
+
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

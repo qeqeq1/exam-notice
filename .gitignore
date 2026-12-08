@@ -1,0 +1,38 @@
+# 构建产物
+/bin/
+/examd
+/examd.exe
+*.exe
+*.test
+*.out
+
+# 前端依赖。产物不忽略：internal/webui/dist 里的文件被打进二进制，随仓库一起走，
+# 这样拉下来直接 go build 就能得到带后台的单文件。
+/web/node_modules/
+/web/dist/
+
+# 后台保存的分类规则属于运行期配置
+/rules.json
+
+# 运行期数据与缓存
+/data/
+/cache/
+/data.bak*/
+/cache.bak*/
+
+# 临时压测与对比脚本
+/_tmp/
+
+# 本地启动服务时重定向出来的控制台日志
+/logs-*.txt
+
+# 含密钥的配置，只保留示例
+/config.json
+/config.*.json
+!/config.example.json
+
+# 切换存储后端前的配置备份
+/config.json.bak*
+
+# 部署包，含明文密钥，不进版本库
+/release/

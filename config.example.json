@@ -1,0 +1,61 @@
+{
+  "listen": ":8080",
+  "base_path": "",
+  "data_dir": "data",
+  "cache_dir": "cache",
+  "serve_source_files": true,
+  "public_base_url": "",
+  "api_keys": [
+    {
+      "id": "app",
+      "secret": "替换为 examd key 生成的密钥",
+      "admin": false,
+      "rate_per_min": 120,
+      "burst": 30,
+      "max_sids_per_min": 60,
+      "note": "客户端调用凭据"
+    },
+    {
+      "id": "admin",
+      "secret": "替换为 examd key 生成的密钥",
+      "admin": true,
+      "rate_per_min": 300,
+      "burst": 60,
+      "max_sids_per_min": 200,
+      "note": "运维与手动抓取"
+    }
+  ],
+  "crawl": {
+    "base_url": "https://gs.example.edu.cn",
+    "columns": [
+      {
+        "path": "/tzgg",
+        "name": "通知公告"
+      },
+      {
+        "path": "/tzgg_15273",
+        "name": "培养工作通知公告"
+      },
+      {
+        "path": "/tzgg_18323",
+        "name": "教育管理通知公告"
+      },
+      {
+        "path": "/tzgg_4540",
+        "name": "通知公告（旧）"
+      }
+    ],
+    "max_pages": 0,
+    "workers": 5,
+    "cache_ttl_minutes": 720,
+    "polite_delay_ms": 10000,
+    "cold_start_delay_ms": 3000,
+    "fetch_rosters": true,
+    "interval_hours": 2,
+    "window_start_hour": 7,
+    "window_end_hour": 17,
+    "timeout_seconds": 30
+  },
+  "storage": "json",
+  "db_path": "data/examd.db"
+}
