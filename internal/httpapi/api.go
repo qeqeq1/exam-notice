@@ -151,15 +151,20 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// replayWait 是重放请求等待首次请求写完响应的上限。
+// 同步抓取会持续很久，超过上限就让首次请求自己跑完，调用方换新的随机串再发。
+const replayWait = 10 * time.Second
+
 // secure 包一层鉴权与限流。adminOnly 时还要求凭据带管理标记。
 // 两种凭据都认：请求签名（脚本调用）与后台会话令牌（浏览器）。
 func (s *Server) secure(adminOnly bool, next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		key, err := s.auth.Verify(r)
+		key, entry, replayed, err := s.auth.Verify(r)
 		if err != nil {
 			if tok := tokenFrom(r); tok != "" {
 				if k, e2 := s.auth.verifyToken(tok); e2 == nil {
-					key, err = k, nil
+					// 会话令牌没有随机串，不参与重放缓存。
+					key, entry, replayed, err = k, nil, false, nil
 				}
 			}
 		}
@@ -168,14 +173,30 @@ func (s *Server) secure(adminOnly bool, next http.HandlerFunc) http.Handler {
 			writeError(w, http.StatusUnauthorized, err.Error())
 			return
 		}
+		if replayed {
+			s.replay(w, key, r.URL.Path, entry)
+			return
+		}
+		cw := &captureWriter{ResponseWriter: w}
+		// 首次请求的响应留一份给重复投递的请求回放。
+		store := func() {
+			s.auth.finishNonce(entry, cw.code, cw.Header().Clone(), cw.buf, cw.over)
+		}
+		// 兜底：这条随机串已经被占用，任何提前返回或 panic 都要放行等待中的重放请求，
+		// 否则它们会一直等到超时。close 可以重复调用。
+		if entry != nil {
+			defer entry.close()
+		}
 		if adminOnly && !key.Admin {
-			writeError(w, http.StatusForbidden, "该凭据无管理权限")
+			writeError(cw, http.StatusForbidden, "该凭据无管理权限")
+			store()
 			return
 		}
 		if ok, wait := s.auth.Allow(key); !ok {
 			s.ks.Record(key.ID, "429", r.URL.Path)
-			w.Header().Set("Retry-After", strconv.Itoa(wait))
-			writeError(w, http.StatusTooManyRequests, "调用过于频繁")
+			cw.Header().Set("Retry-After", strconv.Itoa(wait))
+			writeError(cw, http.StatusTooManyRequests, "调用过于频繁")
+			store()
 			return
 		}
 		kind := "ok"
@@ -184,8 +205,71 @@ func (s *Server) secure(adminOnly bool, next http.HandlerFunc) http.Handler {
 		}
 		s.ks.Record(key.ID, kind, r.URL.Path)
 		r = r.WithContext(withKey(r.Context(), key))
-		next(w, r)
+
+		next(cw, r)
+		store()
 	})
+}
+
+// captureWriter 在写响应的同时留一份副本，供随机串重复时回放。
+// 响应体超过上限后停止记录，只留状态码。
+type captureWriter struct {
+	http.ResponseWriter
+	code int
+	buf  []byte
+	over bool
+}
+
+func (w *captureWriter) WriteHeader(c int) {
+	if w.code == 0 {
+		w.code = c
+	}
+	w.ResponseWriter.WriteHeader(c)
+}
+
+func (w *captureWriter) Write(b []byte) (int, error) {
+	if w.code == 0 {
+		w.code = http.StatusOK
+	}
+	if !w.over {
+		if len(w.buf)+len(b) > maxSnapBody {
+			w.over = true
+			w.buf = nil
+		} else {
+			w.buf = append(w.buf, b...)
+		}
+	}
+	return w.ResponseWriter.Write(b)
+}
+
+// replay 把首次请求的响应原样再发一次。
+//
+// 走到这里的请求凭据与签名都通过了，只是随机串已经用过，来源通常是反向代理在
+// 连接层重发或客户端超时重试。这里既不重新执行处理逻辑，也不再重复计数。
+func (s *Server) replay(w http.ResponseWriter, key config.APIKey, path string, e *nonceEntry) {
+	s.ks.Record(key.ID, "replay", path)
+	if !e.wait(replayWait) {
+		w.Header().Set("Retry-After", "1")
+		writeError(w, http.StatusConflict, "同一个随机串的请求正在处理，请用新的随机串重新发起")
+		return
+	}
+	code, hdr, body, ok := s.auth.playback(e)
+	if !ok {
+		writeError(w, http.StatusConflict, "首次请求的响应未保留，请用新的随机串重新发起")
+		return
+	}
+	copyHeader(w.Header(), hdr)
+	w.Header().Set("X-Replay", "1")
+	w.WriteHeader(code)
+	_, _ = w.Write(body)
+}
+
+func copyHeader(dst, src http.Header) {
+	for k, vs := range src {
+		for _, v := range vs {
+			dst.Add(k, v)
+		}
+	}
 }
 
 func (s *Server) handleMeta(w http.ResponseWriter, r *http.Request) {
@@ -425,8 +509,13 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		if keyID == "" {
 			keyID = "-"
 		}
-		logx.Info("%-8s %-6s %-42s %3d %8s %7dB  %s",
-			keyID, r.Method, r.URL.RequestURI(), code, humanDur(time.Since(start)), sw.n, clientIP(r))
+		// 重放请求在日志里标出来，反向代理在重发时一眼能看出来。
+		note := ""
+		if w.Header().Get("X-Replay") == "1" {
+			note = " 重放"
+		}
+		logx.Info("%-8s %-6s %-42s %3d %8s %7dB  %s%s",
+			keyID, r.Method, r.URL.RequestURI(), code, humanDur(time.Since(start)), sw.n, clientIP(r), note)
 	})
 }
 

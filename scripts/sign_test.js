@@ -45,7 +45,13 @@ async function call(method, p, query, opts = {}) {
   };
   const url = BASE + PREFIX + p + (query ? "?" + query : "");
   const r = await fetch(url, { method, headers });
-  return { status: r.status, body: await r.text(), nonce, ts };
+  return {
+    status: r.status,
+    body: await r.text(),
+    replay: r.headers.get("x-replay") || "",
+    nonce,
+    ts,
+  };
 }
 
 (async () => {
@@ -71,7 +77,12 @@ async function call(method, p, query, opts = {}) {
 
   const ok = await call("GET", "/api/v1/seat", "sid=202401010001");
   rec("座位查询（正常）", ok);
-  rec("随机串重放", await call("GET", "/api/v1/seat", "sid=202401010001", { nonce: ok.nonce, ts: ok.ts }));
+  const dup = await call("GET", "/api/v1/seat", "sid=202401010001", { nonce: ok.nonce, ts: ok.ts });
+  rec(
+    "随机串重放",
+    dup,
+    "  X-Replay=" + (dup.replay || "无") + (dup.body === ok.body ? "  与首次一致" : "  与首次不同")
+  );
 
   const exams = await call("GET", "/api/v1/exams", "");
   rec("考试列表", exams);

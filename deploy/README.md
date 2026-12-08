@@ -192,6 +192,7 @@ curl -sS http://127.0.0.1:8081/healthz
 | 所有调用方 401，本地 `curl` 正常 | 服务器时钟漂移 | `timedatectl status` 确认已同步 |
 | 抓取时刻不对 | 服务器时区不是 Asia/Shanghai | `timedatectl set-timezone Asia/Shanghai` 后重启服务 |
 | 访问日志里 IP 全是 127.0.0.1 | nginx 没传 `X-Forwarded-For` | 检查 `proxy_set_header` 段 |
+| 日志里同一请求连着出现两次，第二次带 `重放` | 反向代理在连接层重发了同一个请求 | 站点规则设 `proxy_next_upstream off`，或在面板里把重试条件设为 off |
 | 日志轮转后新文件不增长 | 用了 `create` 而不是 `copytruncate` | 程序不重开文件，必须 `copytruncate` |
 | 备份文件比库小很多 | 直接拷了主库，没合并 WAL | 改用 `backup.sh` 的 `VACUUM INTO` |
 | 新加的凭据一直 401 | 凭据库已有数据后改了 `config.json` | 以库为准，走后台新增 |
