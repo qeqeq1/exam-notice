@@ -82,6 +82,7 @@ curl -sS "http://127.0.0.1:8081/api/v1/seat?sid=202401010001" \
       "notice_id": "9413e8547af5",
       "notice_url": "https://gs.example.edu.cn/bc/61/c4531a375905/page.htm",
       "source_file": "6dd547fd2b53",
+      "source_url": "https://gs.example.edu.cn/_upload/article/files/39/fb/3dce33d9451aa1821a1d2d1e7bd0/4b1327ba-bda1-4c20-8f02-ce761d72785e.xlsx",
       "past": false
     }
   ]
@@ -290,6 +291,7 @@ URL         http://127.0.0.1:8081/api/v1/notices?category=%E8%80%83%E8%AF%95%E5%
 | `hits[].notice_id` | 对应通知的 ID，可用于取详情 |
 | `hits[].notice_url` | 研究生院官网原文地址 |
 | `hits[].source_file` | 签到单文件键，可用于下载 |
+| `hits[].source_url` | 签到单原文的上游地址，可直接下载，不经过本服务 |
 | `hits[].past` | 考试是否已过，按服务器当天日期判断 |
 
 ### 6.4 无结果
@@ -323,6 +325,7 @@ URL         http://127.0.0.1:8081/api/v1/notices?category=%E8%80%83%E8%AF%95%E5%
       "seats": 306,
       "rooms": 5,
       "source_file": "6dd547fd2b53",
+      "source_url": "https://gs.example.edu.cn/_upload/article/files/39/fb/3dce33d9451aa1821a1d2d1e7bd0/4b1327ba-bda1-4c20-8f02-ce761d72785e.xlsx",
       "notice_url": "https://gs.example.edu.cn/bc/61/c4531a375905/page.htm",
       "notice_title": "2026-2027学年秋学期研究生矩阵分析与计算II课程考试安排",
       "past": false
@@ -365,6 +368,7 @@ URL         http://127.0.0.1:8081/api/v1/notices?category=%E8%80%83%E8%AF%95%E5%
   "notice_title": "2026-2027学年秋学期研究生矩阵分析与计算II课程考试安排",
   "source_file": "6dd547fd2b53",
   "source_name": "2026-2027学年秋学期矩阵分析与计算II签到单.xlsx",
+  "source_url": "https://gs.example.edu.cn/_upload/article/files/39/fb/3dce33d9451aa1821a1d2d1e7bd0/4b1327ba-bda1-4c20-8f02-ce761d72785e.xlsx",
   "sheet_start": "",
   "sheet_end": ""
 }
@@ -375,6 +379,7 @@ URL         http://127.0.0.1:8081/api/v1/notices?category=%E8%80%83%E8%AF%95%E5%
 | `rooms[]` | 各考场，不包含逐人名单 |
 | `rooms[].teacher` | 监考教师，签到单未标注时为缺省 |
 | `source_name` | 签到单原始文件名 |
+| `source_url` | 签到单原文的上游地址，可直接下载，不经过本服务 |
 | `sheet_start` | 签到单抬头写的开始时刻，未标注为空串 |
 | `sheet_end` | 签到单抬头写的结束时刻，未标注为空串 |
 
@@ -509,6 +514,8 @@ Cache-Control: private, max-age=600
 ```
 
 返回的是二进制，不是 JSON。签名方式与其他接口一致。部署配置 `serve_source_files` 为 `false` 时返回 403。
+
+需要绕过本服务时用 `source_url`。座位查询结果与考试接口都带这个字段，值是签到单原文在上游的地址，匿名可直接下载，不需要签名。`-deploy` 生成的配置默认关闭本接口，这种情况下 `source_url` 是唯一途径，`source_file` 用不了。
 
 ## 12. 错误响应
 
@@ -667,7 +674,8 @@ curl -sS http://127.0.0.1:8081/api/v1/admin/me -H "Cookie: nx_session=<token>"
     {"room_no": "第7考场", "room": "I-305", "teacher": "谭康海", "seat": "1", "sid": "202401010003", "name": "盖志怡", "klass": "4班"}
   ],
   "source_name": "2026-2027学年秋学期高等工程数学Ⅰ签到单.xlsx",
-  "source_file": "bf9f2031ff48"
+  "source_file": "bf9f2031ff48",
+  "source_url": "https://gs.example.edu.cn/_upload/article/files/a9/da/d1822fd64a9ca2e593001c464411/c0dce07e-1ec5-48b5-a1b5-006eb4ab08c2.xlsx"
 }
 ```
 

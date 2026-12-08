@@ -187,6 +187,35 @@ func TestSQLiteMatchesMemoryBackend(t *testing.T) {
 	}
 }
 
+// TestSourceURLExposed 座位结果与考试清单都要带签到单原文地址。
+// 部署模式关掉了 /api/v1/files，source_file 用不了，这时只能靠 source_url。
+func TestSourceURLExposed(t *testing.T) {
+	p := sqliteFixture()
+	mem, sq := newPair(t, p)
+	const want = "https://gs.example.edu.cn/a.xlsx"
+
+	for name, b := range map[string]Backend{"内存": mem, "SQLite": sq} {
+		var got string
+		for _, e := range b.Exams() {
+			if e.SourceURL != "" {
+				got = e.SourceURL
+				break
+			}
+		}
+		if got != want {
+			t.Errorf("%s：考试清单 source_url 为 %q", name, got)
+		}
+
+		res := b.Lookup("202401010001")
+		if len(res.Hits) == 0 {
+			t.Fatalf("%s：座位没查到", name)
+		}
+		if res.Hits[0].SourceURL != want {
+			t.Errorf("%s：座位结果 source_url 为 %q", name, res.Hits[0].SourceURL)
+		}
+	}
+}
+
 // TestSQLiteReplaceKeepsOldDataOnFailure 事务失败时不能把旧数据弄丢。
 func TestSQLiteReplaceKeepsOldDataOnFailure(t *testing.T) {
 	p := sqliteFixture()

@@ -122,9 +122,10 @@ func (s *Store) GeneratedAt() string {
 func (s *Store) toHit(h hit) model.SeatHit {
 	today := time.Now().Format("2006-01-02")
 	n := h.notice
-	file := ""
+	var file, src string
 	if n.Roster != nil {
 		file = n.Roster.FileKey
+		src = n.Roster.SourceURL
 	}
 	return model.SeatHit{
 		Course:     n.Course,
@@ -142,6 +143,7 @@ func (s *Store) toHit(h hit) model.SeatHit {
 		NoticeID:   n.ID,
 		NoticeURL:  n.URL,
 		SourceFile: file,
+		SourceURL:  src,
 		Past:       n.ExamDate < today,
 	}
 }
@@ -181,16 +183,19 @@ func (s *Store) Lookup(sid string) LookupResult {
 
 // ExamSummary 是考试列表里的一条。
 type ExamSummary struct {
-	ID          string `json:"id"`
-	Course      string `json:"course"`
-	ExamDate    string `json:"exam_date"`
-	ExamStart   string `json:"exam_start"`
-	ExamEnd     string `json:"exam_end"`
-	Location    string `json:"location"`
-	Term        string `json:"term,omitempty"`
-	Seats       int    `json:"seats"`
-	Rooms       int    `json:"rooms"`
-	SourceFile  string `json:"source_file,omitempty"`
+	ID         string `json:"id"`
+	Course     string `json:"course"`
+	ExamDate   string `json:"exam_date"`
+	ExamStart  string `json:"exam_start"`
+	ExamEnd    string `json:"exam_end"`
+	Location   string `json:"location"`
+	Term       string `json:"term,omitempty"`
+	Seats      int    `json:"seats"`
+	Rooms      int    `json:"rooms"`
+	SourceFile string `json:"source_file,omitempty"`
+	// SourceURL 是签到单原文在上游的地址，可直接下载，不经过本服务。
+	// source_file 是本地副本的键，只有 serve_source_files 打开时才能用。
+	SourceURL   string `json:"source_url,omitempty"`
 	NoticeURL   string `json:"notice_url"`
 	NoticeTitle string `json:"notice_title"`
 	Past        bool   `json:"past"`
@@ -218,6 +223,7 @@ func (s *Store) Exams() []ExamSummary {
 			Seats:       n.Roster.Seats,
 			Rooms:       len(n.Roster.Groups),
 			SourceFile:  n.Roster.FileKey,
+			SourceURL:   n.Roster.SourceURL,
 			NoticeURL:   n.URL,
 			NoticeTitle: n.Title,
 			Past:        n.ExamDate < today,

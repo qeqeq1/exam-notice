@@ -34,7 +34,7 @@
 | `GET /api/v1/exams/{id}` | 单场考试详情，含各考场人数；另有 `sheet_start` 与 `sheet_end`，取自签到单抬头的考试时段，与公告不一致时用于对照 |
 | `GET /api/v1/notices?category=&q=&limit=&offset=` | 通知列表，附分类计数 |
 | `GET /api/v1/notices/{id}` | 单条通知，含正文摘要与附件清单 |
-| `GET /api/v1/files/{key}` | 源文件下载，返回原始 xlsx |
+| `GET /api/v1/files/{key}` | 源文件下载，返回原始 xlsx。座位结果与考试接口都带 `source_url`，是附件在上游的原始地址，可直接下载不经过本服务 |
 | `POST /api/v1/admin/crawl` | 立即抓取一次，需要管理凭据。默认异步返回 202 与任务记录，带 `?sync=1` 时同步等待 |
 
 管理接口同属 `/api/v1/admin/`，只接受带 `admin` 标记的凭据，或后台登录后下发的会话令牌：
@@ -76,6 +76,7 @@
       "notice_id": "9413e8547af5",
       "notice_url": "https://gs.example.edu.cn/bc/61/c4531a375905/page.htm",
       "source_file": "6dd547fd2b53",
+      "source_url": "https://gs.example.edu.cn/_upload/article/files/39/fb/3dce33d9451aa1821a1d2d1e7bd0/4b1327ba-bda1-4c20-8f02-ce761d72785e.xlsx",
       "past": false
     }
   ]
@@ -249,6 +250,8 @@ SQLite 后端用纯 Go 驱动 `modernc.org/sqlite`，不需要 CGO，二进制�
 ## 风险
 
 源文件是上游发布的签到单原件，含全量学号与姓名。开放 `/api/v1/files/{key}` 等于把这批数据交给了所有持有凭据的调用方，他们可以二次分发。如果不需要原件，把 `serve_source_files` 设为 `false`。
+
+关掉这个开关只是不再经过本服务转发。座位结果与考试接口里的 `source_url` 仍指向上游公开发布的附件地址，任何人拿到都能直接下载，不需要凭据。要连这条一起收，需要把 `source_url` 从对外响应里去掉。它目前默认返回，理由是这份附件本来就是公开发布的，调用方自行下载可以省掉本服务的带宽。
 
 对外接口只返回单条查询结果，不提供全量导出。但持有凭据的一方如果按学号区间批量查询，仍可拼出名单。`max_sids_per_min` 是限制这一行为的主要手段，配合凭据签发记录可以追溯。
 

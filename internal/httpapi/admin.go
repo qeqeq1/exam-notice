@@ -321,6 +321,7 @@ func (s *Server) handleExamRoster(w http.ResponseWriter, r *http.Request) {
 		"items":       page,
 		"source_name": n.Roster.SourceName,
 		"source_file": n.Roster.FileKey,
+		"source_url":  n.Roster.SourceURL,
 	})
 }
 

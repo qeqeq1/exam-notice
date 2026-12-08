@@ -351,6 +351,9 @@ func (s *Server) handleExam(w http.ResponseWriter, r *http.Request) {
 		"notice_title": n.Title,
 		"source_file":  n.Roster.FileKey,
 		"source_name":  n.Roster.SourceName,
+		// 原始附件地址，可直接下载，不经过本服务；source_file 只有
+		// serve_source_files 打开时才能用。
+		"source_url": n.Roster.SourceURL,
 		// 签到单抬头自己写了考试时段，个别通知与公告正文不一致，一并给出由调用方判断。
 		"sheet_start": n.Roster.SheetStart,
 		"sheet_end":   n.Roster.SheetEnd,

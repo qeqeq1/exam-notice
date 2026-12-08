@@ -98,5 +98,7 @@ type SeatHit struct {
 	NoticeID   string `json:"notice_id"`
 	NoticeURL  string `json:"notice_url"`
 	SourceFile string `json:"source_file"`
-	Past       bool   `json:"past"`
+	// SourceURL 是签到单原文在上游的地址，可直接下载，不经过本服务。
+	SourceURL string `json:"source_url,omitempty"`
+	Past      bool   `json:"past"`
 }

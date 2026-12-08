@@ -405,6 +405,7 @@ func (s *SQLite) Exams() []ExamSummary {
 	rows, err := s.db.Query(`SELECT n.id, n.course, coalesce(n.exam_date,''), coalesce(n.exam_start,''),
 			coalesce(n.exam_end,''), coalesce(n.location,''), coalesce(n.term,''),
 			coalesce(n.roster_seats,0), coalesce(n.roster_file_key,''),
+			coalesce(n.roster_source_url,''),
 			coalesce(n.url,''), coalesce(n.title,''),
 			coalesce(n.room_count,0)
 		FROM notices n
@@ -418,8 +419,8 @@ func (s *SQLite) Exams() []ExamSummary {
 	for rows.Next() {
 		var e ExamSummary
 		if err := rows.Scan(&e.ID, &e.Course, &e.ExamDate, &e.ExamStart, &e.ExamEnd,
-			&e.Location, &e.Term, &e.Seats, &e.SourceFile, &e.NoticeURL, &e.NoticeTitle,
-			&e.Rooms); err != nil {
+			&e.Location, &e.Term, &e.Seats, &e.SourceFile, &e.SourceURL, &e.NoticeURL,
+			&e.NoticeTitle, &e.Rooms); err != nil {
 			return nil
 		}
 		e.Past = e.ExamDate < today
@@ -705,7 +706,8 @@ func (s *SQLite) Lookup(sid string) LookupResult {
 			coalesce(n.exam_start,''), coalesce(n.exam_end,''), coalesce(n.location,''),
 			coalesce(s.room_no,''), coalesce(s.room,''), coalesce(s.seat,''), coalesce(s.sid,''),
 			coalesce(s.name,''), coalesce(s.klass,''), coalesce(s.teacher,''),
-			n.id, coalesce(n.url,''), coalesce(n.roster_file_key,'')
+			n.id, coalesce(n.url,''), coalesce(n.roster_file_key,''),
+			coalesce(n.roster_source_url,'')
 		FROM seats s JOIN notices n ON n.id = s.notice_id
 		WHERE s.sid_key = ?`, strings.ToUpper(sid))
 	if err != nil {
@@ -717,7 +719,7 @@ func (s *SQLite) Lookup(sid string) LookupResult {
 		var h model.SeatHit
 		if err := rows.Scan(&h.Course, &h.ExamDate, &h.ExamStart, &h.ExamEnd, &h.Location,
 			&h.RoomNo, &h.Room, &h.Seat, &h.SID, &h.Name, &h.Klass, &h.Teacher,
-			&h.NoticeID, &h.NoticeURL, &h.SourceFile); err != nil {
+			&h.NoticeID, &h.NoticeURL, &h.SourceFile, &h.SourceURL); err != nil {
 			return res
 		}
 		h.Past = h.ExamDate < today

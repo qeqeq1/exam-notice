@@ -156,7 +156,21 @@ onMounted(load);
         </el-table-column>
         <el-table-column label="原件" width="80">
           <template #default="{ row }">
-            <a :href="api.fileURL(row.source_file)" target="_blank" rel="noreferrer" @click.stop>下载</a>
+            <a
+              v-if="row.source_url"
+              :href="row.source_url"
+              target="_blank"
+              rel="noreferrer"
+              @click.stop
+            >原文</a>
+            <a
+              v-else-if="row.source_file"
+              :href="api.fileURL(row.source_file)"
+              target="_blank"
+              rel="noreferrer"
+              @click.stop
+            >下载</a>
+            <span v-else>无</span>
           </template>
         </el-table-column>
       </el-table>
@@ -172,6 +186,12 @@ onMounted(load);
           <el-descriptions-item label="地点" :span="2">{{ current.location }}</el-descriptions-item>
           <el-descriptions-item label="公告" :span="2">
             <a :href="current.notice_url" target="_blank" rel="noreferrer">{{ current.notice_title }}</a>
+          </el-descriptions-item>
+          <el-descriptions-item label="签到单原件" :span="2">
+            <a v-if="current.source_url" :href="current.source_url" target="_blank" rel="noreferrer">
+              在官网上打开
+            </a>
+            <span v-else>无</span>
           </el-descriptions-item>
         </el-descriptions>
 
